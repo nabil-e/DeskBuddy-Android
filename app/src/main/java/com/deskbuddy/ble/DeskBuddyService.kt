@@ -32,6 +32,8 @@ class DeskBuddyService : NotificationListenerService() {
     private val writeQueue = ConcurrentLinkedQueue<String>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSyncedHour = -1
+    private var lastNotifText = ""
+    private var lastNotifTime = 0L
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -120,19 +122,32 @@ class DeskBuddyService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.isOngoing) return
         val pkg = sbn.packageName
-        if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
 
-        val appName = try {
-            val appInfo = packageManager.getApplicationInfo(pkg, 0)
-            packageManager.getApplicationLabel(appInfo).toString()
-        } catch (e: Exception) {
-            "Notif"
+        val appTag = when (pkg) {
+            "com.google.android.apps.messaging", "com.android.mms" -> "SMS"
+            "com.facebook.orca" -> "Messenger"
+            "com.whatsapp", "com.whatsapp.w4b" -> "WhatsApp"
+            "com.instagram.android" -> "Insta"
+            "com.linkedin.android" -> "LinkedIn"
+            "com.discord" -> "Discord"
+            else -> return
         }
 
-        val cleanName = cleanAscii(appName).take(16)
-        if (cleanName.isNotEmpty()) {
-            enqueueCommand("N:$cleanName\n")
-        }
+        val extras = sbn.notification.extras
+        val sender = extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() ?: ""
+        val messageBody = extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: ""
+
+        if (messageBody.isBlank()) return
+
+        val rawText = if (sender.isNotBlank()) "[$appTag] $sender: $messageBody" else "[$appTag] $messageBody"
+        val cleanMsg = cleanAscii(rawText).take(60)
+        val now = System.currentTimeMillis()
+
+        if (cleanMsg.isEmpty() || (cleanMsg == lastNotifText && now - lastNotifTime < 10_000)) return
+
+        lastNotifText = cleanMsg
+        lastNotifTime = now
+        enqueueCommand("N:$cleanMsg\n")
     }
 
     private fun cleanAscii(input: String): String {
@@ -142,8 +157,11 @@ class DeskBuddyService : NotificationListenerService() {
 
     private fun enqueueCommand(cmd: String) {
         if (!isConnected || rxCharacteristic == null) return
-        if (writeQueue.size > 10) writeQueue.poll()
-        writeQueue.add(cmd)
+        val chunks = cmd.chunked(18)
+        for (chunk in chunks) {
+            if (writeQueue.size > 15) writeQueue.poll()
+            writeQueue.add(chunk)
+        }
         processNextInQueue()
     }
 
