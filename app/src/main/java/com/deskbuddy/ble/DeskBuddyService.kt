@@ -121,6 +121,11 @@ class DeskBuddyService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.isOngoing) return
+
+        val now = System.currentTimeMillis()
+        // Ignore les anciennes notifications déjà présentes dans la barre d'état (> 30 secondes)
+        if (now - sbn.postTime > 30_000) return
+
         val pkg = sbn.packageName
 
         val appTag = when (pkg) {
