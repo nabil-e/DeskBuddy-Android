@@ -1,44 +1,29 @@
-DeskBuddy — Compagnon de bureau autonome & Pont BLE Android
+# DeskBuddy-Android
 
-Projet DIY d'un compagnon de bureau interactif construit à partir de composants de récupération, piloté en arrière-plan par un smartphone Android via Bluetooth Low Energy (BLE).
+Micro-application Android native en Kotlin servant de pont Bluetooth Low Energy (BLE) en arrière-plan pour un compagnon de bureau autonome basé sur **BBC micro:bit V1.3B**.
 
-Architecture matérielle
+---
 
-• Cerveau : BBC micro:bit V1.3B (16 Ko RAM)
-• Alimentation : Boîtier 2× piles AAA (3V) (évolution prévue : batterie Li-ion 3,7V + module de charge USB-C récupérés)
-• Audio (à venir) : Buzzer passif (kit Elegoo UNO R3) sur P0 et GND
-• Client mobile : Micro-application Android native (Kotlin) sans dépendances tierces
+## Matériel & Identifiants BLE
 
-Identifiants BLE (Nordic UART Service)
+* **Carte cible :** BBC micro:bit V1.3B (`DE:9C:61:F1:E6:BC`)
+* **Service Nordic UART :** `6e400001-b5a3-f393-e0a9-e50e24dcca9e`
+* **Characteristic RX (écriture) :** `6e400003-b5a3-f393-e0a9-e50e24dcca9e`
 
-• Adresse MAC : DE:9C:61:F1:E6:BC
-• Service UUID : 6e400001-b5a3-f393-e0a9-e50e24dcca9e
-• Characteristic RX (Écriture vers micro:bit) : 6e400003-b5a3-f393-e0a9-e50e24dcca9e
+---
 
-Protocole de communication UART
+## Protocole UART envoyé au micro:bit
 
-Toutes les commandes envoyées au micro:bit sont encodées en ASCII et terminées par un saut de ligne (\n) :
+* `T:HH:mm\n` : synchronise l'horloge interne à la connexion et à chaque heure pile.
+* `N:Texte\n` : transfère le nom d'une application lors d'une notification Android.
+* `E:wink\n` / `E:sad\n` : déclenche une expression temporaire.
 
-Commande	Exemple	Action sur le DeskBuddy
-T:HH:mm\n
-	T:14:30\n	Synchronise l'horloge interne et affiche l'heure
-N:Texte\n
-	N:WhatsApp\n	Affiche un cœur puis fait défiler le nom de l'application
-E:expr\n
-	E:wink\n	Déclenche une expression temporaire (sad, wink)
+---
 
+## Compilation & Installation
 
-Fonctionnalités de l'application Android
-
-1. Reconnexion automatique persistante : Utilise connectGatt(..., autoConnect = true) pour se rattacher automatiquement au micro:bit dès qu'il est à portée.
-2. Relais de notifications : Écoute le système via NotificationListenerService, nettoie les caractères spéciaux (ASCII) et envoie le nom de l'application source.
-3. Synchronisation horaire : Met à jour l'heure automatiquement à la connexion puis à chaque heure pile (ACTION_TIME_TICK).
-4. File d'attente GATT : Sérialise les écritures BLE pour éviter toute perte de paquets lors de notifications multiples.
-
-Compilation & Installation
-
-L'APK est compilé automatiquement dans le cloud via GitHub Actions (.github/workflows/build.yml).
-1. Aller dans l'onglet Actions du dépôt et télécharger l'artifact DeskBuddy-app-debug.
-2. Extraire et installer app-debug.apk sur Android.
-3. Android 13+ : Aller dans Paramètres > Applications > DeskBuddy > Menu (⋮) > Autoriser les paramètres restreints.
-4. Lancer DeskBuddy, accorder les permissions Bluetooth, activer l'accès aux notifications et désactiver l'optimisation de batterie pour l'application.
+1. La compilation de `app-debug.apk` est automatisée via **GitHub Actions** (`.github/workflows/build.yml`).
+2. Téléchargez l'artifact **`DeskBuddy-app-debug`** dans l'onglet **Actions** après un build réussi.
+3. Installez l'APK sur votre smartphone Android.
+4. **Android 13+ :** Allez dans *Paramètres > Applications > DeskBuddy > Menu (⋮) > Autoriser les paramètres restreints*.
+5. Ouvrez l'application, accordez les permissions **Bluetooth**, activez l'**accès aux notifications** et désactivez l'**optimisation de batterie**.
