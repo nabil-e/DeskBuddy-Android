@@ -123,11 +123,9 @@ class DeskBuddyService : NotificationListenerService() {
         if (sbn == null || sbn.isOngoing) return
 
         val now = System.currentTimeMillis()
-        // Ignore les anciennes notifications déjà présentes dans la barre d'état (> 30 secondes)
         if (now - sbn.postTime > 30_000) return
 
         val pkg = sbn.packageName
-
         val appTag = when (pkg) {
             "com.google.android.apps.messaging", "com.android.mms" -> "SMS"
             "com.facebook.orca" -> "Messenger"
@@ -146,7 +144,6 @@ class DeskBuddyService : NotificationListenerService() {
 
         val rawText = if (sender.isNotBlank()) "[$appTag] $sender: $messageBody" else "[$appTag] $messageBody"
         val cleanMsg = cleanAscii(rawText).take(60)
-        val now = System.currentTimeMillis()
 
         if (cleanMsg.isEmpty() || (cleanMsg == lastNotifText && now - lastNotifTime < 10_000)) return
 
