@@ -110,7 +110,7 @@ class DeskBuddyService : NotificationListenerService() {
             status: Int
         ) {
             isWriting = false
-            processNextInQueue()
+            mainHandler.postDelayed({ processNextInQueue() }, 60)
         }
     }
 
@@ -121,31 +121,31 @@ class DeskBuddyService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.isOngoing) return
+        if ((sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0) return
 
         val now = System.currentTimeMillis()
         if (now - sbn.postTime > 30_000) return
 
-        val pkg = sbn.packageName
-        val appTag = when (pkg) {
-            "com.google.android.apps.messaging", "com.android.mms" -> "SMS"
-            "com.facebook.orca" -> "Messenger"
-            "com.whatsapp", "com.whatsapp.w4b" -> "WhatsApp"
-            "com.instagram.android" -> "Insta"
-            "com.linkedin.android" -> "LinkedIn"
-            "com.discord" -> "Discord"
+        val tag = when (sbn.packageName) {
+            "com.google.android.apps.messaging", "com.android.mms" -> "S"
+            "com.facebook.orca" -> "M"
+            "com.whatsapp", "com.whatsapp.w4b" -> "W"
+            "com.instagram.android" -> "I"
+            "com.linkedin.android" -> "L"
+            "com.discord" -> "D"
             else -> return
         }
 
         val extras = sbn.notification.extras
-        val sender = extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() ?: ""
-        val messageBody = extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: ""
+        val sender = cleanAscii(extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() ?: "")
+        val messageBody = cleanAscii(extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: "")
 
         if (messageBody.isBlank()) return
 
-        val rawText = if (sender.isNotBlank()) "[$appTag] $sender: $messageBody" else "[$appTag] $messageBody"
-        val cleanMsg = cleanAscii(rawText).take(60)
+        val rawText = if (sender.isNotBlank()) "$tag:$sender-$messageBody" else "$tag:$messageBody"
+        val cleanMsg = rawText.take(48)
 
-        if (cleanMsg.isEmpty() || (cleanMsg == lastNotifText && now - lastNotifTime < 10_000)) return
+        if (cleanMsg == lastNotifText && now - lastNotifTime < 10_000) return
 
         lastNotifText = cleanMsg
         lastNotifTime = now
@@ -154,7 +154,10 @@ class DeskBuddyService : NotificationListenerService() {
 
     private fun cleanAscii(input: String): String {
         val normalized = Normalizer.normalize(input, Normalizer.Form.NFD)
-        return normalized.replace("[^\\p{ASCII}]".toRegex(), "").trim()
+        return normalized
+            .replace("[^\\p{ASCII}]".toRegex(), "")
+            .replace("[\\r\\n]+".toRegex(), " ")
+            .trim()
     }
 
     private fun enqueueCommand(cmd: String) {
@@ -175,7 +178,7 @@ class DeskBuddyService : NotificationListenerService() {
         val gatt = bluetoothGatt ?: return
 
         isWriting = true
-        val payload = nextCmd.toByteArray(Charsets.UTF_8)
+        val payload = nextCmd.toByteArray(Charsets.US_ASCII)
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             gatt.writeCharacteristic(charac, payload, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
