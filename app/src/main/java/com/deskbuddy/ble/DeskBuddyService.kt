@@ -110,7 +110,7 @@ class DeskBuddyService : NotificationListenerService() {
             status: Int
         ) {
             isWriting = false
-            mainHandler.postDelayed({ processNextInQueue() }, 60)
+            mainHandler.postDelayed({ processNextInQueue() }, 80)
         }
     }
 
@@ -125,6 +125,9 @@ class DeskBuddyService : NotificationListenerService() {
 
         val now = System.currentTimeMillis()
         if (now - sbn.postTime > 30_000) return
+
+        // Anti-rafale : bloque les mises à jour multiples de Messenger/WhatsApp (< 3s)
+        if (now - lastNotifTime < 3_000) return
 
         val tag = when (sbn.packageName) {
             "com.google.android.apps.messaging", "com.android.mms" -> "S"
@@ -143,9 +146,9 @@ class DeskBuddyService : NotificationListenerService() {
         if (messageBody.isBlank()) return
 
         val rawText = if (sender.isNotBlank()) "$tag:$sender-$messageBody" else "$tag:$messageBody"
-        val cleanMsg = rawText.take(48)
+        val cleanMsg = rawText.take(36)
 
-        if (cleanMsg == lastNotifText && now - lastNotifTime < 10_000) return
+        if (cleanMsg == lastNotifText && now - lastNotifTime < 15_000) return
 
         lastNotifText = cleanMsg
         lastNotifTime = now
@@ -156,15 +159,16 @@ class DeskBuddyService : NotificationListenerService() {
         val normalized = Normalizer.normalize(input, Normalizer.Form.NFD)
         return normalized
             .replace("[^\\p{ASCII}]".toRegex(), "")
-            .replace("[\\r\\n]+".toRegex(), " ")
+            .replace("[^a-zA-Z0-9 :.,!?'-]".toRegex(), "")
+            .replace("\\s+".toRegex(), " ")
             .trim()
     }
 
     private fun enqueueCommand(cmd: String) {
         if (!isConnected || rxCharacteristic == null) return
+        writeQueue.clear()
         val chunks = cmd.chunked(18)
         for (chunk in chunks) {
-            if (writeQueue.size > 15) writeQueue.poll()
             writeQueue.add(chunk)
         }
         processNextInQueue()
